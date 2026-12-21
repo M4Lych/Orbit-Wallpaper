@@ -1,6 +1,6 @@
 package com.mikari.orbitwallpaper
 
-import android.app.BatteryManager
+import android.os.BatteryManager
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Canvas
