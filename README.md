@@ -1,60 +1,86 @@
-# Orbit Wallpaper 1.1.0
+# Orbit Wallpaper 1.3.0
 
-A native Android live wallpaper that rotates one still image directly on the Home screen. It uses Android `WallpaperService`; it does not create or play a video.
+Orbit Wallpaper is a native Android live wallpaper plus an optional charging screensaver. Home Screen uses Android `WallpaperService`; Charging Display uses Android `DreamService`. Each display can use a still image or its own custom video.
 
-## Changes in 1.1.0
+## What's new in 1.3.0
 
-- Removed the stationary/background copy. The wallpaper now renders exactly one image layer, so the old wallpaper is not visible underneath it.
-- The image is scaled to cover the screen through the complete 360-degree turn. The minimum crop uses the screen diagonal so the corners remain covered at every angle.
-- Added a zoom/distance slider from 1.00x to 2.00x. 1.00x is the farthest setting that still fills the entire screen throughout rotation; higher values zoom in and crop more of the photo.
-- Replaced the 30-fps timer loop with Android `Choreographer` frame callbacks, which follow display vsync.
-- Uses `SurfaceHolder.lockHardwareCanvas()` where supported, with a normal Canvas fallback.
-- Pauses frame rendering while the wallpaper is not visible.
-- Clears each frame with an opaque color and draws the active photo once. The previous wallpaper and a duplicate static photo are not used as a background layer.
+- Added a custom video picker for **Home Screen** and a separate custom video picker for **Charging Display**.
+- Each display can use a different local video. Removing that video's selection returns the corresponding display to still-image mode.
+- Videos loop continuously, play muted, and use center-crop scaling to fill the display.
+- The app copies selected video files into private app storage (maximum 100 MB per display), so the original URI does not need to remain available.
+- Added separate **Rotate still image 360°** switches for Home Screen and Charging Display. Both switches default to OFF. Rotation period and direction are configurable when image rotation is enabled.
+- Still-image zoom remains separate for Home Screen and Charging Display. Video currently uses automatic center-crop and does not use the still-image zoom slider.
+- Video playback is released when the wallpaper is no longer visible or the charging screensaver stops.
+
+## Media behavior
+
+- **Home Screen:** choose a still image (NASA Carina Nebula or a local photo) or select a custom video. A selected Home video takes priority over the still image.
+- **Charging Display:** choose a still image (the shared photo) or select a separate custom video. A selected Charging video takes priority over the still image.
+- **360° rotation:** optional and independent for each display; applies to still images only. Videos already contain motion and play normally without being rotated as a whole.
+- **Audio:** custom videos are muted.
+- **Recommended input:** MP4 with H.264 video. Other formats depend on the codecs available on the device. A file may pass metadata validation yet still fail to play if the device decoder does not support its codec/profile.
 
 ## Features
 
-- Real Android Live Wallpaper service for the Home screen.
-- Choose any local image through Android's document picker.
-- Optional download of NASA's Carina Nebula image; cached locally for offline use.
-- Adjustable 360-degree rotation period from 15 seconds to 10 minutes.
-- Clockwise and counter-clockwise rotation.
-- Adjustable zoom/distance from 1.00x to 2.00x.
-- Downsamples large images before decoding and uses RGB_565 to reduce bitmap memory.
-- Only one decoded bitmap is held and drawn; there is no second full-size background bitmap.
+- Android Home Screen Live Wallpaper.
+- Android DreamService charging screensaver.
+- Separate custom video selection for both displays.
+- Optional still-image 360-degree rotation with speed and direction settings.
+- Select a local image or download the NASA Carina Nebula image once for offline use.
+- Independent Home Screen and Charging Display zoom controls (0.50x–2.00x) for still images.
+- Optional charging clock, date and battery percentage.
+- One decoded still-image bitmap shared within the application process; the two displays do not intentionally keep separate decoded full-size copies.
+- Large images are downsampled before decode and use RGB_565 to reduce memory usage.
+- Charging display requests non-bright (dim) screensaver mode.
 
-## Important framing note
+## Build using GitHub Actions (phone-friendly)
 
-A portrait screen must still be fully covered when the photo turns sideways. To avoid revealing the previous wallpaper or black corners, the minimum scale uses the screen's diagonal as the coverage size. This necessarily crops more of the photo than a normal still wallpaper. The zoom slider lets the user move closer, but cannot zoom out below 1.00x without allowing gaps to appear during part of the turn.
-
-## Build with Android Studio
-
-Open this folder as an Android project. Use JDK 17, Gradle 8.9, and Android SDK platform 35. Run the `assembleDebug` Gradle task.
-
-## Build APK using GitHub Actions (phone-friendly)
-
-1. Create a new GitHub repository and upload the contents of this folder (include `.github/workflows`).
+1. Upload the contents of this folder to a GitHub repository, including `.github/workflows`.
 2. Open the repository's **Actions** tab.
 3. Select **Build Orbit Wallpaper APK** and tap **Run workflow**, or push a commit to `main` / `master`.
-4. When the run finishes, download the `orbit-wallpaper-debug-apk` artifact from the workflow summary.
-5. Extract the artifact ZIP and install `app-debug.apk` on the phone.
+4. Download the `orbit-wallpaper-debug-apk` artifact from the completed workflow.
+5. Extract the artifact ZIP and install `app-debug.apk`.
 
-## Use on the phone
+The workflow uses JDK 17 and Gradle 8.9. The project targets Android SDK 35 and supports Android 8.0 (API 26) and newer.
+
+## Set the Home Screen wallpaper
 
 1. Install and open Orbit Wallpaper.
-2. Tap **Unduh foto Carina Nebula dari NASA** (internet needed once), or choose an image from the phone.
-3. Adjust rotation speed, zoom, and direction.
-4. Tap **Terapkan sebagai Live Wallpaper**.
-5. In Android / Samsung's wallpaper preview, choose **Home screen / Layar depan**.
+2. Choose a photo (or download the NASA image) **or** select a custom video for Home Screen.
+3. Optionally enable **Putar gambar Home 360°** when using a still image.
+4. Adjust the Home Screen zoom if using a still image.
+5. Tap **Terapkan sebagai Live Wallpaper**.
+6. In Android's wallpaper preview, select **Home screen / Layar depan**.
 
-Settings are read when the wallpaper service starts or becomes visible. Reopen/apply the live wallpaper after changing settings if the current preview does not refresh.
+## Enable the charging screensaver on Samsung
 
-## Device notes
+1. Open Orbit Wallpaper and choose the still image or a custom Charging Display video.
+2. Optionally enable **Putar gambar Charging 360°** when using a still image.
+3. Adjust Charging Display zoom if using a still image and choose whether to show clock/date/battery information.
+4. Tap **Buka pengaturan Screensaver Android**.
+5. In Samsung Settings, open **Tampilan / Display → Screensaver**.
+6. Choose **Orbit Charging**. Set the screensaver to start **while charging** (wording can differ by One UI version).
+7. Leave the phone idle while connected to a charger. Android/Samsung starts the screensaver according to system idle timing and charging rules.
 
-- Minimum Android: 8.0 (API 26); intended test device: Samsung Galaxy M21 on Android 12.
-- Rendering follows display frame callbacks and uses hardware Canvas where the device supports it. Actual smoothness still depends on the phone's GPU, image dimensions, thermal state, and One UI power management.
-- The animation pauses when Android reports that the wallpaper is not visible.
-- A live wallpaper consumes more power than a static image. Slower rotations (60-180 seconds per turn) are recommended for everyday use.
+If the menu is not opened directly, search for "Screensaver" in Samsung Settings. Some firmware versions may hide or alter the Android screensaver menu. Orbit cannot force itself to start if the system does not offer or enable third-party screensavers.
+
+## Important display limitation
+
+A display cannot show an image while its AMOLED pixels are truly switched off. Charging Display is an Android system screensaver: when the phone is charging and idle, Android wakes the panel in a dimmed, non-interactive display mode and runs Orbit Charging. Touching the screen or using system gestures can dismiss the screensaver.
+
+Use a low screen brightness. OLED screens can develop image retention from bright, static UI elements; the optional information panel shifts position periodically, but this does not eliminate all display wear risk.
+
+## Zoom behavior for still images
+
+- **1.00x** is the baseline scale designed to cover the screen corners during a full 360-degree turn.
+- **Below 1.00x** zooms out and shows a solid black background wherever the image no longer covers the screen. This prevents the old wallpaper from showing through and avoids a second full-size background bitmap.
+- **Above 1.00x** zooms in and crops more of the photograph.
+- Home Screen and Charging Display use separate zoom values.
+- Video uses the Android media player's center-crop scaling to fill the display; the still-image zoom sliders do not affect videos in this version.
+
+## Memory and playback lifecycle
+
+`BitmapStore` provides one process-wide bitmap cache with reference counting for still images. The Home wallpaper releases its bitmap when it becomes invisible; the charging screensaver acquires the cached image when it starts. Custom videos are decoded by Android's native `MediaPlayer` and are muted. The app releases the media player when its surface is destroyed, the wallpaper becomes invisible, or the charging dream stops. Actual playback compatibility and power use depend on video codec, resolution, frame rate, GPU, thermal state, and device firmware.
 
 ## NASA image source
 
@@ -62,8 +88,8 @@ Carina Nebula Complex, NASA's Nancy Grace Roman Space Telescope.
 NASA page: https://science.nasa.gov/asset/roman/carina-nebula-complex/
 Credit: NASA, STScI, Caltech/IPAC; image processing: Joseph DePasquale (STScI), Alyssa Pagan (STScI), Robert Hurt (Caltech/IPAC), Dario Fadda (Caltech/IPAC), and Maxime Rizzo (NASA-GSFC).
 
-The NASA image is downloaded as a web rendition when the user taps the download button; it is not bundled into the APK.
+The image is downloaded on demand; it is not bundled into the APK.
 
-## Updating from 1.0.0
+## Device testing note
 
-Try installing the new APK over the old one first. If Android rejects the update because the debug signing certificate differs, save the source photo outside the app, uninstall the old Orbit Wallpaper app, then install 1.1.0 and import the photo again. Uninstalling clears the old app's private image and preferences.
+The project is configured for a Samsung Galaxy M21 / Android 12-compatible API range, but it still needs a real build and device test. Screensaver availability and trigger timing are controlled by Samsung/Android firmware and system settings, not by the app alone. Actual animation smoothness, video decoder compatibility, and battery use depend on source media, GPU, codec, frame rate, thermal state, brightness, and power management.

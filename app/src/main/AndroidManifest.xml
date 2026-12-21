@@ -20,6 +20,21 @@
         </activity>
 
         <service
+            android:name=".OrbitChargingDreamService"
+            android:label="@string/charging_dream_name"
+            android:icon="@drawable/ic_launcher"
+            android:permission="android.permission.BIND_DREAM_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.dream"
+                android:resource="@xml/orbit_charging_dream" />
+        </service>
+
+        <service
             android:name=".OrbitWallpaperService"
             android:label="Orbit Wallpaper"
             android:permission="android.permission.BIND_WALLPAPER"
