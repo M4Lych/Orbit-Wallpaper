@@ -6,7 +6,7 @@ object Prefs {
     private const val FILE = "orbit_wallpaper_settings"
     private const val KEY_SECONDS = "rotation_seconds"
     private const val KEY_CLOCKWISE = "clockwise"
-    private const val KEY_DIM_BACKGROUND = "dim_background"
+    private const val KEY_ZOOM = "image_zoom"
 
     fun seconds(context: Context): Int =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_SECONDS, 60)
@@ -22,10 +22,11 @@ object Prefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_CLOCKWISE, value).apply()
     }
 
-    fun dimBackground(context: Context): Boolean =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_DIM_BACKGROUND, true)
+    /** 1.0 is the minimum scale that keeps the image full-screen throughout a full turn. */
+    fun zoom(context: Context): Float =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getFloat(KEY_ZOOM, 1.0f)
 
-    fun setDimBackground(context: Context, value: Boolean) {
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_DIM_BACKGROUND, value).apply()
+    fun setZoom(context: Context, value: Float) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putFloat(KEY_ZOOM, value.coerceIn(1.0f, 2.0f)).apply()
     }
 }

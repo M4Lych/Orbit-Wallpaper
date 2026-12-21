@@ -12,14 +12,12 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
-import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
-import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -28,7 +26,7 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var speedText: TextView
     private lateinit var directionButton: Button
-    private lateinit var dimButton: Button
+    private lateinit var zoomText: TextView
     private val speeds = intArrayOf(15, 20, 30, 45, 60, 90, 120, 180, 300, 600)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,7 +62,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }, matchWrap())
 
-        val note = text("Gambar berputar pada bidang 2D. Latar yang diperbesar dan diredupkan mengisi sudut selama foto berputar.", 13, Color.rgb(193, 205, 222), false)
+        val note = text("Satu foto memenuhi layar dan berputar langsung. Tidak ada salinan gambar statis di belakangnya; skala otomatis menjaga layar tetap tertutup sepanjang putaran.", 13, Color.rgb(193, 205, 222), false)
         note.setPadding(dp(14), dp(14), dp(14), dp(14))
         note.background = rounded(Color.rgb(19, 29, 46), dp(14))
         val noteParams = matchWrap().apply { topMargin = dp(20) }
@@ -105,21 +103,37 @@ class MainActivity : Activity() {
             override fun onStartTrackingTouch(bar: SeekBar?) = Unit
             override fun onStopTrackingTouch(bar: SeekBar?) = Unit
         })
-        val speedHint = text("Rentang 15 detik sampai 10 menit per putaran. Pengaturan baru aktif setelah wallpaper diterapkan ulang.", 12, Color.rgb(160, 174, 196), false)
+        val speedHint = text("Rentang 15 detik sampai 10 menit per putaran. Kecepatan, arah, dan zoom diterapkan saat wallpaper dibuka atau diterapkan ulang.", 12, Color.rgb(160, 174, 196), false)
         content.addView(speedHint, matchWrap())
 
-        val directionTitle = sectionTitle("3  ·  ARAH DAN LATAR")
+        val zoomTitle = sectionTitle("3  ·  JARAK / PEMBESARAN")
+        content.addView(zoomTitle, matchWrap().apply { topMargin = dp(26) })
+        zoomText = text("Zoom ${zoomLabel(Prefs.zoom(this))}", 16, Color.WHITE, true)
+        content.addView(zoomText, matchWrap().apply { topMargin = dp(12) })
+        val zoomSeek = SeekBar(this).apply {
+            max = 100
+            progress = (((Prefs.zoom(this@MainActivity).coerceIn(1f, 2f) - 1f) * 100f).toInt())
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(139, 197, 232))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(139, 197, 232))
+        }
+        content.addView(zoomSeek, matchWrap().apply { topMargin = dp(4) })
+        zoomSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val zoom = 1f + (progress / 100f)
+                Prefs.setZoom(this@MainActivity, zoom)
+                zoomText.text = "Zoom ${zoomLabel(zoom)}"
+            }
+            override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+        })
+        content.addView(text("1.00× adalah jarak terjauh yang tetap menutup layar sepanjang 360°. Geser ke kanan untuk mendekat; bagian tepi foto akan semakin terpotong.", 12, Color.rgb(160, 174, 196), false), matchWrap())
+
+        val directionTitle = sectionTitle("4  ·  ARAH PUTAR")
         content.addView(directionTitle, matchWrap().apply { topMargin = dp(24) })
         directionButton = actionButton("", primary = false)
         content.addView(directionButton, matchWrap().apply { topMargin = dp(10) })
         directionButton.setOnClickListener {
             Prefs.setClockwise(this, !Prefs.clockwise(this))
-            refreshButtons()
-        }
-        dimButton = actionButton("", primary = false)
-        content.addView(dimButton, matchWrap().apply { topMargin = dp(9) })
-        dimButton.setOnClickListener {
-            Prefs.setDimBackground(this, !Prefs.dimBackground(this))
             refreshButtons()
         }
 
@@ -223,7 +237,9 @@ class MainActivity : Activity() {
     private fun refreshButtons() {
         if (::directionButton.isInitialized) {
             directionButton.text = if (Prefs.clockwise(this)) "Arah: searah jarum jam" else "Arah: berlawanan jarum jam"
-            dimButton.text = if (Prefs.dimBackground(this)) "Latar: isi layar + diredupkan" else "Latar: isi layar normal"
+        }
+        if (::zoomText.isInitialized) {
+            zoomText.text = "Zoom ${zoomLabel(Prefs.zoom(this))}"
         }
     }
 
@@ -254,6 +270,8 @@ class MainActivity : Activity() {
 
     private fun matchWrap() = LinearLayout.LayoutParams(-1, -2)
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun zoomLabel(value: Float): String = String.format(java.util.Locale.US, "%.2f×", value)
+
     private fun Int.toSpeedLabel(): String = when {
         this < 60 -> "$this detik"
         this % 60 == 0 -> "${this / 60} menit"
