@@ -3,67 +3,60 @@ package com.mikari.orbitwallpaper
 import android.content.Context
 import android.graphics.Bitmap
 
-/**
- * Process-wide, reference-counted bitmap cache shared by the Home wallpaper and charging dream.
- * Both surfaces use the same decoded bitmap whenever their lifecycles overlap.
- */
+/** Per-file, reference-counted bitmap cache; Home and Charging can use different photos. */
 object BitmapStore {
+    private data class Entry(
+        val key: String,
+        val bitmap: Bitmap,
+        val modified: Long,
+        val length: Long,
+        var refs: Int = 0,
+        var invalidated: Boolean = false
+    )
+
     private val lock = Any()
-    private var cached: Bitmap? = null
-    private var references = 0
-    private var cachedModified = -1L
-    private var cachedLength = -1L
-    private var invalidated = false
+    private val entries = mutableMapOf<String, Entry>()
 
-    fun acquire(context: Context): Bitmap? = synchronized(lock) {
-        val file = ImageFiles.file(context)
-        if (!file.exists() || file.length() <= 0L) return@synchronized null
-
+    fun acquire(context: Context, charging: Boolean = false): Bitmap? = synchronized(lock) {
+        val file = ImageFiles.sourceFile(context, charging) ?: return@synchronized null
+        val key = file.absolutePath
         val modified = file.lastModified()
         val length = file.length()
-        val existing = cached
-        val matches = existing != null && !existing.isRecycled &&
-            cachedModified == modified && cachedLength == length && !invalidated
-
-        if (matches) {
-            references++
-            return@synchronized existing
+        val current = entries[key]
+        if (current != null && !current.bitmap.isRecycled && current.modified == modified && current.length == length && !current.invalidated) {
+            current.refs++
+            return@synchronized current.bitmap
         }
-
-        // Do not decode a second large bitmap while another surface still owns the old one.
-        if (existing != null && !existing.isRecycled && references > 0) {
-            references++
-            return@synchronized existing
+        if (current != null && current.refs > 0 && !current.bitmap.isRecycled) {
+            current.refs++
+            return@synchronized current.bitmap
         }
-
-        recycleCachedLocked()
-        val decoded = ImageFiles.decodeForWallpaper(context) ?: return@synchronized null
-        cached = decoded
-        cachedModified = modified
-        cachedLength = length
-        invalidated = false
-        references = 1
+        current?.bitmap?.let { if (!it.isRecycled) it.recycle() }
+        entries.remove(key)
+        val decoded = ImageFiles.decodeForWallpaper(context, charging) ?: return@synchronized null
+        entries[key] = Entry(key, decoded, modified, length, refs = 1)
         decoded
     }
 
     fun release(bitmap: Bitmap?) = synchronized(lock) {
         if (bitmap == null) return@synchronized
-        if (bitmap === cached && references > 0) references--
-        if (references == 0 && invalidated) recycleCachedLocked()
+        val entry = entries.values.firstOrNull { it.bitmap === bitmap } ?: return@synchronized
+        if (entry.refs > 0) entry.refs--
+        if (entry.refs == 0 && entry.invalidated) {
+            if (!entry.bitmap.isRecycled) entry.bitmap.recycle()
+            entries.remove(entry.key)
+        }
     }
 
-    /** Call after replacing the source image. An in-use bitmap is retained until its final release. */
     fun invalidate() = synchronized(lock) {
-        invalidated = true
-        if (references == 0) recycleCachedLocked()
-    }
-
-    private fun recycleCachedLocked() {
-        cached?.let { if (!it.isRecycled) it.recycle() }
-        cached = null
-        references = 0
-        cachedModified = -1L
-        cachedLength = -1L
-        invalidated = false
+        val iterator = entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next().value
+            entry.invalidated = true
+            if (entry.refs == 0) {
+                if (!entry.bitmap.isRecycled) entry.bitmap.recycle()
+                iterator.remove()
+            }
+        }
     }
 }

@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <dream xmlns:android="http://schemas.android.com/apk/res/android"
-    android:previewImage="@drawable/ic_launcher"
+    android:previewImage="@drawable/gebra_icon"
     android:settingsActivity="com.mikari.orbitwallpaper/.MainActivity" />

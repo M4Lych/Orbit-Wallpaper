@@ -1,27 +1,46 @@
 # Changelog
 
-## 1.3.0
-- Added separate custom video sources for Home Screen and Charging Display.
-- Added local video import (up to 100 MB per display) with basic video metadata validation.
-- Added native Android `MediaPlayer` playback with looping enabled, muted audio, and center-crop scaling.
-- Video playback is tied to each service lifecycle and is released when the wallpaper becomes invisible or the charging dream stops.
-- Added independent optional 360-degree rotation switches for still images on Home Screen and Charging Display. Rotation is OFF by default.
-- Still-image zoom remains independently configurable for Home Screen and Charging Display. Videos automatically center-crop to fill the display.
-- Charging Display can use a video different from the Home Screen video.
+## 1.4.0 — Gebra
 
-## 1.2.0
-- Added `OrbitChargingDreamService` based on Android `DreamService` for charging/idle screensaver mode.
-- Added system screensaver settings shortcut and Samsung setup instructions.
-- Added independent Charging Display zoom control and optional time/date/battery overlay.
-- Expanded Home Screen zoom and Charging Display zoom to 0.50x–2.00x; sub-1.00x uses an opaque black surround rather than revealing the previous wallpaper.
-- Added shared reference-counted `BitmapStore` so Home wallpaper and charging screensaver reuse one decoded bitmap within the process.
-- Home wallpaper releases its bitmap while not visible; Charging Dream releases it when stopped.
-- Shared rendering helper keeps single-layer opaque rendering in both modes.
+### Branding and UI
+- Renamed the app from Orbit Wallpaper to **Gebra** while keeping the existing Android application ID (`com.mikari.orbitwallpaper`) to preserve app-data upgrade compatibility.
+- Replaced the single long settings page with category navigation: Home Screen, Charging Display, Appearance, Playback & Performance, and Credits & License.
+- Introduced a clean Light theme and optional Dark theme.
+- Added a temporary square launcher icon cropped from artwork supplied by the project owner.
+- Added M4Lych Dev and Mikari Shirayuki Models credits and an MIT source-code license.
 
-## 1.1.0
-- Replaced the two-layer wallpaper composition with one opaque, full-screen image layer.
-- Added diagonal-based coverage for a full turn.
-- Added zoom control.
-- Changed the 30 fps Handler loop to Choreographer frame callbacks.
-- Uses hardware-accelerated SurfaceHolder Canvas when available.
-- Moves bitmap decoding off the main/render thread and pauses while not visible.
+### Media modes
+- Added explicit independent Photo / Video mode selection for Home Screen and Charging Display.
+- Added independent Home and Charging photos; Charging falls back to the Home photo if no separate photo is selected.
+- Kept separate Home and Charging videos.
+- Added independent video orientation controls from 0° to 360°.
+- Added independent X/Y focal-point controls and zoom for both destinations.
+- Added video Fill Screen / Show Entire Frame choices.
+
+### Rendering and playback
+- Added a shared OpenGL ES video renderer for WallpaperService and DreamService, applying rotation, zoom, and focal-point transforms to video frames.
+- Replaced Charging Dream's video output with TextureView + OpenGL rendering to address cases where video appeared in system preview but not in the active screensaver.
+- Kept continuous 360° rotation as an optional feature for still photos only.
+- Kept looping and muted video playback; release decoder resources when services are hidden or stopped.
+
+### Platform and performance
+- Increased the video import limit to 200 MB; photo import limit remains 100 MB.
+- Added per-file reference-counted image bitmap caching for separate Home and Charging photos.
+- Kept package/application ID and compatible preference keys unchanged for in-place upgrades.
+- Added migration fallbacks for the previous shared photo and previously saved videos.
+
+### Notes
+- Source structure and resources were reviewed. A complete Android Gradle build and physical Galaxy M21 playback test have not yet been run in this environment.
+
+## 1.4.0 — Gebra rebrand and media controls
+
+- Renamed the app display name and project to **Gebra** while retaining the existing Android application ID for data compatibility.
+- Replaced the temporary launcher icon with a square 512×512 crop of the artwork supplied by the project owner.
+- Reorganized settings into Home Screen, Charging Display, Appearance, Playback & Performance, and Credits & License categories.
+- Added explicit, independent Photo / Video modes for Home Screen and Charging Display.
+- Added a shared OpenGL ES video renderer to support arbitrary 0°–360° video rotation, zoom, focal-point X/Y offsets, and Fill / Contain framing.
+- Switched the charging video output to a TextureView-backed renderer to address video not appearing in the active screensaver while appearing in system preview.
+- Added muted looping playback, per-destination media storage, import validation, and resource cleanup when wallpaper/screensaver services stop.
+- Added MIT source-code license and project credits for M4Lych Dev and Mikari Shirayuki Models.
+- Hardened renderer shutdown by waiting briefly for EGL cleanup before the host surface is released.
+- Preserve the exact 360° video rotation setting (visually equivalent to 0°) in preferences.

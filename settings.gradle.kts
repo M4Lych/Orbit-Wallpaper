@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "OrbitWallpaper"
+rootProject.name = "Gebra"
 include(":app")

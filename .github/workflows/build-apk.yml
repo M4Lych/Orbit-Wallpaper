@@ -1,4 +1,4 @@
-name: Build Orbit Wallpaper APK
+name: Build Gebra APK
 
 on:
   workflow_dispatch:
@@ -26,9 +26,12 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk Gebra-1.4.0-debug.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: orbit-wallpaper-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: gebra-debug-apk
+          path: Gebra-1.4.0-debug.apk
           if-no-files-found: error

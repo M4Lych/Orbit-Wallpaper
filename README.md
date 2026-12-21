@@ -1,95 +1,85 @@
-# Orbit Wallpaper 1.3.0
+# Gebra — Live Media Wallpaper
 
-Orbit Wallpaper is a native Android live wallpaper plus an optional charging screensaver. Home Screen uses Android `WallpaperService`; Charging Display uses Android `DreamService`. Each display can use a still image or its own custom video.
+**Gebra 1.4.0** is an Android live-media wallpaper and charging screensaver project. The application uses separate media settings for the Home Screen and Charging Display.
 
-## What's new in 1.3.0
+## Highlights
 
-- Added a custom video picker for **Home Screen** and a separate custom video picker for **Charging Display**.
-- Each display can use a different local video. Removing that video's selection returns the corresponding display to still-image mode.
-- Videos loop continuously, play muted, and use center-crop scaling to fill the display.
-- The app copies selected video files into private app storage (maximum 100 MB per display), so the original URI does not need to remain available.
-- Added separate **Rotate still image 360°** switches for Home Screen and Charging Display. Both switches default to OFF. Rotation period and direction are configurable when image rotation is enabled.
-- Still-image zoom remains separate for Home Screen and Charging Display. Video currently uses automatic center-crop and does not use the still-image zoom slider.
-- Video playback is released when the wallpaper is no longer visible or the charging screensaver stops.
+- Independent **Photo / Video** selection for Home Screen and Charging Display.
+- Select separate photos and videos for each destination.
+- Optional 360-degree continuous rotation for still photos.
+- Manual video orientation from 0° to 360°.
+- Independent zoom and focal-point (X/Y) controls for each destination.
+- Video display modes: **Fill screen** (cover) or **Show entire frame** (contain).
+- Silent looping video playback.
+- Charging overlay with clock, date, and battery percentage.
+- Category-based settings UI with Light and Dark themes.
+- Android `WallpaperService` for Home Screen and `DreamService` for charging screensaver.
+- OpenGL ES video renderer. Hardware decoding is used when supported by the device.
 
-## Media behavior
+## Important behavior
 
-- **Home Screen:** choose a still image (NASA Carina Nebula or a local photo) or select a custom video. A selected Home video takes priority over the still image.
-- **Charging Display:** choose a still image (the shared photo) or select a separate custom video. A selected Charging video takes priority over the still image.
-- **360° rotation:** optional and independent for each display; applies to still images only. Videos already contain motion and play normally without being rotated as a whole.
-- **Audio:** custom videos are muted.
-- **Recommended input:** MP4 with H.264 video. Other formats depend on the codecs available on the device. A file may pass metadata validation yet still fail to play if the device decoder does not support its codec/profile.
+- Home Screen and Charging Display each store an explicit media mode. Choosing Video does not silently change the mode of the other destination.
+- Charging Display uses a `TextureView` surface and the shared OpenGL renderer. This avoids the previous `SurfaceView` stacking issue where video could appear in the system preview but not reliably in the active screensaver.
+- The video renderer applies rotation, scale, and X/Y offsets before drawing to the output surface.
+- Still-image rotation and video orientation are separate controls. Continuous 360° rotation applies only to still photos; video angle is a fixed user-selected orientation.
+- Videos are looped and muted. The app releases the decoder when the WallpaperService is hidden or DreamService stops.
+- The charging screensaver can only be shown while Android is running. A fully powered-off phone cannot run an installed app; screensaver mode turns the panel on at a dim level.
+- Android / One UI may decide when a DreamService is started. Set **Gebra Charging** as the system screensaver and select the charging trigger where available.
 
-## Features
+## Video guidance
 
-- Android Home Screen Live Wallpaper.
-- Android DreamService charging screensaver.
-- Separate custom video selection for both displays.
-- Optional still-image 360-degree rotation with speed and direction settings.
-- Select a local image or download the NASA Carina Nebula image once for offline use.
-- Independent Home Screen and Charging Display zoom controls (0.50x–2.00x) for still images.
-- Optional charging clock, date and battery percentage.
-- One decoded still-image bitmap shared within the application process; the two displays do not intentionally keep separate decoded full-size copies.
-- Large images are downsampled before decode and use RGB_565 to reduce memory usage.
-- Charging display requests non-bright (dim) screensaver mode.
+- MP4 with H.264 video is recommended for broad Android compatibility.
+- The import limit is 200 MB per video.
+- Start with 720p video on devices with limited RAM, then test higher resolutions.
+- Video angle can be set in one-degree increments from 0° to 360°.
+- **Fill screen** crops edges as needed. **Show entire frame** preserves the complete frame and may show black bars.
 
-## Build using GitHub Actions (phone-friendly)
+## Photo guidance
 
-1. Upload the contents of this folder to a GitHub repository, including `.github/workflows`.
-2. Open the repository's **Actions** tab.
-3. Select **Build Orbit Wallpaper APK** and tap **Run workflow**, or push a commit to `main` / `master`.
-4. Download the `orbit-wallpaper-debug-apk` artifact from the completed workflow.
-5. Extract the artifact ZIP and install `app-debug.apk`.
+- JPG, PNG, and WebP are accepted up to 100 MB.
+- Charging Display can use its own photo. If none is selected, it falls back to the Home Screen photo.
+- Existing v1.3.x photos, videos, and compatible preferences are retained through a small storage migration; previously saved videos are detected as the initial media mode when upgrading.
+- Imported media is copied into Gebra's private app storage so the live services do not depend on temporary document-picker grants.
 
-The workflow uses JDK 17 and Gradle 8.9. The project targets Android SDK 35 and supports Android 8.0 (API 26) and newer.
+## Build
 
-## Set the Home Screen wallpaper
+The project targets Android 8.0 (API 26) and uses Kotlin with Android Gradle Plugin 8.7.3.
 
-1. Install and open Orbit Wallpaper.
-2. Choose a photo (or download the NASA image) **or** select a custom video for Home Screen.
-3. Optionally enable **Putar gambar Home 360°** when using a still image.
-4. Adjust the Home Screen zoom if using a still image.
-5. Tap **Terapkan sebagai Live Wallpaper**.
-6. In Android's wallpaper preview, select **Home screen / Layar depan**.
+```bash
+gradle --no-daemon assembleDebug
+```
 
-## Enable the charging screensaver on Samsung
+The debug APK is generated at:
 
-1. Open Orbit Wallpaper and choose the still image or a custom Charging Display video.
-2. Optionally enable **Putar gambar Charging 360°** when using a still image.
-3. Adjust Charging Display zoom if using a still image and choose whether to show clock/date/battery information.
-4. Tap **Buka pengaturan Screensaver Android**.
-5. In Samsung Settings, open **Tampilan / Display → Screensaver**.
-6. Choose **Orbit Charging**. Set the screensaver to start **while charging** (wording can differ by One UI version).
-7. Leave the phone idle while connected to a charger. Android/Samsung starts the screensaver according to system idle timing and charging rules.
+`app/build/outputs/apk/debug/app-debug.apk`
 
-If the menu is not opened directly, search for "Screensaver" in Samsung Settings. Some firmware versions may hide or alter the Android screensaver menu. Orbit cannot force itself to start if the system does not offer or enable third-party screensavers.
+GitHub Actions workflow: **Build Gebra APK**. It uploads an artifact named `gebra-debug-apk`.
 
-## Important display limitation
+## Install / setup
 
-A display cannot show an image while its AMOLED pixels are truly switched off. Charging Display is an Android system screensaver: when the phone is charging and idle, Android wakes the panel in a dimmed, non-interactive display mode and runs Orbit Charging. Touching the screen or using system gestures can dismiss the screensaver.
+1. Build and install the debug APK.
+2. Open Gebra and configure the Home Screen category.
+3. Select Photo or Video, import the media, adjust zoom and focal point, and set video angle if required.
+4. Tap **Apply as Live Wallpaper**, then choose the Home Screen in Android's wallpaper preview.
+5. Configure Charging Display separately.
+6. Open Android Screensaver settings, choose **Gebra Charging**, and set the charging trigger if your One UI version exposes it.
 
-Use a low screen brightness. OLED screens can develop image retention from bright, static UI elements; the optional information panel shifts position periodically, but this does not eliminate all display wear risk.
+## Compatibility note
 
-## Zoom behavior for still images
+This project has been structured for Android 8.0+ and is intended to be built by GitHub Actions with JDK 17 and Gradle 8.9. Hardware-specific playback still needs device testing. Different Android video decoders may reject particular codecs, profiles, frame rates, or resolutions.
 
-- **1.00x** is the baseline scale designed to cover the screen corners during a full 360-degree turn.
-- **Below 1.00x** zooms out and shows a solid black background wherever the image no longer covers the screen. This prevents the old wallpaper from showing through and avoids a second full-size background bitmap.
-- **Above 1.00x** zooms in and crops more of the photograph.
-- Home Screen and Charging Display use separate zoom values.
-- Video uses the Android media player's center-crop scaling to fill the display; the still-image zoom sliders do not affect videos in this version.
+## Credits
 
-## Memory and playback lifecycle
+- **Project direction and developer:** M4Lych Dev
+- **AI-assisted implementation and code-modeling support:** Mikari Shirayuki Models
+- **Temporary launcher artwork:** supplied by the project owner; replace it when the final Gebra icon is ready.
 
-`BitmapStore` provides one process-wide bitmap cache with reference counting for still images. The Home wallpaper releases its bitmap when it becomes invisible; the charging screensaver acquires the cached image when it starts. Custom videos are decoded by Android's native `MediaPlayer` and are muted. The app releases the media player when its surface is destroyed, the wallpaper becomes invisible, or the charging dream stops. Actual playback compatibility and power use depend on video codec, resolution, frame rate, GPU, thermal state, and device firmware.
+## License
 
-## NASA image source
+Source code: MIT License. See [`LICENSE`](LICENSE).
 
-Carina Nebula Complex, NASA's Nancy Grace Roman Space Telescope.
-NASA page: https://science.nasa.gov/asset/roman/carina-nebula-complex/
-Credit: NASA, STScI, Caltech/IPAC; image processing: Joseph DePasquale (STScI), Alyssa Pagan (STScI), Robert Hurt (Caltech/IPAC), Dario Fadda (Caltech/IPAC), and Maxime Rizzo (NASA-GSFC).
+Third-party media, NASA assets, and user-selected artwork remain subject to their respective copyrights and usage terms. The MIT license applies to the project source code, not to media files that users import or download.
 
-The image is downloaded on demand; it is not bundled into the APK.
+## Upgrade note for debug builds
 
-## Device testing note
-
-The project is configured for a Samsung Galaxy M21 / Android 12-compatible API range, but it still needs a real build and device test. Screensaver availability and trigger timing are controlled by Samsung/Android firmware and system settings, not by the app alone. Actual animation smoothness, video decoder compatibility, and battery use depend on source media, GPU, codec, frame rate, thermal state, brightness, and power management.
+The Android application ID remains `com.mikari.orbitwallpaper` so app-private media and settings can remain available across upgrades **when the signing certificate is the same**. GitHub Actions debug builds can use a different debug signing key on different runners. If Android reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the new APK was signed with a different key: back up selected media first, uninstall the older debug APK, then install the new one. For seamless future updates, configure a persistent release keystore in GitHub Actions secrets rather than distributing ephemeral debug signatures.

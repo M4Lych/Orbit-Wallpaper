@@ -4,26 +4,23 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.media.AudioAttributes
-import android.media.MediaPlayer
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.service.wallpaper.WallpaperService
+import android.util.Log
 import android.view.Choreographer
 import android.view.SurfaceHolder
-import java.io.File
 import java.util.concurrent.Executors
 
-/** Home Screen live wallpaper. Still images can optionally rotate; custom videos loop silently. */
+/** Home Screen live wallpaper. Each surface explicitly selects PHOTO or VIDEO. */
 class OrbitWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = OrbitEngine()
 
     private inner class OrbitEngine : Engine() {
         private val choreographer by lazy(LazyThreadSafetyMode.NONE) { Choreographer.getInstance() }
         private var bitmap: Bitmap? = null
-        private var videoPlayer: MediaPlayer? = null
-        private var surfaceReady = false
+        private var videoRenderer: GlVideoRenderer? = null
         private var visibleNow = false
         @Volatile private var destroyed = false
         private var loading = false
@@ -35,9 +32,12 @@ class OrbitWallpaperService : WallpaperService() {
         private var rotationSeconds = 60
         private var clockwise = true
         private var rotationEnabled = false
-        private var zoom = 1.0f
+        private var zoom = 1f
+        private var offsetX = 0f
+        private var offsetY = 0f
         private var rotationElapsedNanos = 0L
         private var previousFrameNanos = 0L
+        private var videoTransform = GlVideoRenderer.Transform()
         private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             isDither = true
             isFilterBitmap = true
@@ -66,7 +66,6 @@ class OrbitWallpaperService : WallpaperService() {
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
-            surfaceReady = true
             if (visibleNow) activateCurrentMedia()
         }
 
@@ -74,12 +73,13 @@ class OrbitWallpaperService : WallpaperService() {
             super.onSurfaceChanged(holder, format, width, height)
             viewWidth = width
             viewHeight = height
-            if (!isVideoMode()) drawFrame()
+            if (isVideoMode()) videoRenderer?.updateViewport(width, height) else drawFrame()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
-            surfaceReady = false
+            stopAnimation()
             stopVideo()
+            releaseBitmap()
             super.onSurfaceDestroyed(holder)
         }
 
@@ -107,16 +107,26 @@ class OrbitWallpaperService : WallpaperService() {
         }
 
         private fun reloadPreferences() {
-            rotationSeconds = Prefs.seconds(this@OrbitWallpaperService).coerceIn(15, 600)
+            rotationSeconds = Prefs.seconds(this@OrbitWallpaperService)
             clockwise = Prefs.clockwise(this@OrbitWallpaperService)
             rotationEnabled = Prefs.homeRotationEnabled(this@OrbitWallpaperService)
-            zoom = Prefs.zoom(this@OrbitWallpaperService).coerceIn(MIN_ZOOM, MAX_ZOOM)
+            zoom = Prefs.zoom(this@OrbitWallpaperService)
+            offsetX = Prefs.homeX(this@OrbitWallpaperService)
+            offsetY = Prefs.homeY(this@OrbitWallpaperService)
+            videoTransform = GlVideoRenderer.Transform(
+                rotationDegrees = Prefs.homeVideoRotation(this@OrbitWallpaperService),
+                zoom = zoom,
+                offsetX = offsetX,
+                offsetY = offsetY,
+                fitMode = Prefs.homeFit(this@OrbitWallpaperService)
+            )
         }
 
-        private fun isVideoMode(): Boolean = VideoFiles.hasHome(this@OrbitWallpaperService)
+        private fun isVideoMode(): Boolean =
+            Prefs.homeMode(this@OrbitWallpaperService) == Prefs.MODE_VIDEO && VideoFiles.hasHome(this@OrbitWallpaperService)
 
         private fun activateCurrentMedia() {
-            if (!visibleNow || destroyed || !surfaceReady) return
+            if (!visibleNow || destroyed || !surfaceHolder.surface.isValid) return
             stopAnimation()
             if (isVideoMode()) {
                 releaseBitmap()
@@ -129,46 +139,26 @@ class OrbitWallpaperService : WallpaperService() {
         }
 
         private fun startVideo() {
-            if (videoPlayer != null || !visibleNow || !surfaceReady) return
+            if (videoRenderer != null || !visibleNow || destroyed || !surfaceHolder.surface.isValid) return
             val file = VideoFiles.homeFile(this@OrbitWallpaperService)
             if (!file.exists()) return
-            val player = MediaPlayer()
-            videoPlayer = player
-            try {
-                player.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                        .build()
-                )
-                player.setVolume(0f, 0f)
-                player.isLooping = true
-                player.setDataSource(file.absolutePath)
-                player.setDisplay(surfaceHolder)
-                player.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
-                player.setOnPreparedListener { prepared ->
-                    if (videoPlayer === prepared && visibleNow && surfaceReady && !destroyed) {
-                        try { prepared.start() } catch (_: IllegalStateException) { stopVideo() }
-                    } else {
-                        if (videoPlayer === prepared) stopVideo()
-                    }
-                }
-                player.setOnErrorListener { failed, _, _ ->
-                    if (videoPlayer === failed) stopVideo()
-                    true
-                }
-                player.prepareAsync()
-            } catch (_: Exception) {
-                stopVideo()
-            }
+            val frame = surfaceHolder.surfaceFrame
+            val renderer = GlVideoRenderer(
+                this@OrbitWallpaperService,
+                surfaceHolder.surface,
+                file,
+                frame.width().coerceAtLeast(1),
+                frame.height().coerceAtLeast(1),
+                videoTransform
+            ) { message -> Log.e("GebraWallpaper", "Home video: $message") }
+            videoRenderer = renderer
+            renderer.start()
         }
 
         private fun stopVideo() {
-            val player = videoPlayer ?: return
-            videoPlayer = null
-            try { player.setOnPreparedListener(null); player.setOnErrorListener(null); player.setDisplay(null) } catch (_: Exception) { }
-            try { player.stop() } catch (_: Exception) { }
-            try { player.release() } catch (_: Exception) { }
+            val previous = videoRenderer
+            videoRenderer = null
+            previous?.release()
         }
 
         private fun startAnimation() {
@@ -194,7 +184,7 @@ class OrbitWallpaperService : WallpaperService() {
             loading = true
             val generation = ++loadGeneration
             bitmapDecoder.execute {
-                val decoded = try { BitmapStore.acquire(this@OrbitWallpaperService) } catch (_: Exception) { null }
+                val decoded = try { BitmapStore.acquire(this@OrbitWallpaperService, charging = false) } catch (_: Exception) { null }
                 mainHandler.post {
                     loading = false
                     if (destroyed || !visibleNow || generation != loadGeneration || isVideoMode()) {
@@ -226,13 +216,11 @@ class OrbitWallpaperService : WallpaperService() {
                 } else holder.lockCanvas()
                 if (canvas != null) render(canvas)
             } catch (_: IllegalArgumentException) {
-                // Surface can disappear while the launcher changes pages.
+                // The launcher can destroy the surface while changing pages.
             } catch (_: IllegalStateException) {
-                // Surface temporarily unavailable; next display frame retries.
+                // Surface temporarily unavailable; the next frame will retry.
             } finally {
-                if (canvas != null) {
-                    try { holder.unlockCanvasAndPost(canvas) } catch (_: RuntimeException) { }
-                }
+                if (canvas != null) try { holder.unlockCanvasAndPost(canvas) } catch (_: RuntimeException) { }
             }
         }
 
@@ -244,14 +232,12 @@ class OrbitWallpaperService : WallpaperService() {
             val progress = if (rotationEnabled) rotationElapsedNanos.toDouble() / period.toDouble() else 0.0
             val direction = if (clockwise) 1.0 else -1.0
             val angle = (progress * 360.0 * direction).toFloat()
-            OrbitRenderer.draw(canvas, bitmap, w, h, angle, zoom, imagePaint)
+            OrbitRenderer.draw(canvas, bitmap, w, h, angle, zoom, imagePaint, offsetX, offsetY)
         }
     }
 
     companion object {
         private const val NANOS_PER_SECOND = 1_000_000_000L
         private const val MAX_FRAME_DELTA_NS = 100_000_000L
-        private const val MIN_ZOOM = 0.5f
-        private const val MAX_ZOOM = 2.0f
     }
 }
